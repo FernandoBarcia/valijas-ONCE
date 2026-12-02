@@ -25,7 +25,7 @@ test('agenda e importación rechazan tildes y ñ en emails',()=>{
   }
   assert.doesNotThrow(()=>C.validateCenters([{...base,email:''}]));
 });
-test('rechaza todos los datos obligatorios vacíos',()=>{for(const k of ['nombre','apellido1','apellido2','tipoVia','via','numero','cp','localidad','provincia']) assert.throws(()=>run(1,{[k]:''}),/obligatorio/);});
+test('rechaza todos los datos obligatorios vacíos',()=>{for(const k of ['nombreCentro','tipoVia','via','numero','cp','localidad','provincia']) assert.throws(()=>run(1,{[k]:''}),/obligatorio/);});
 test('rechaza direcciones inactivas y pendientes',()=>{assert.throws(()=>run(1,{activo:false}),/inactiva/);assert.throws(()=>run(1,{validado:false}),/validar/);});
 test('rechaza cantidades inválidas y remesa vacía',()=>{for(const n of [0,-1,1.5,151,NaN,Infinity])assert.throws(()=>run(n));assert.throws(()=>run(1,{}, {},{destinos:[]}));});
 test('máximo 150 y contador continuo',()=>{const r=run(150,{}, {},{inicio:25});assert.equal(r.records.length,150);assert.equal(r.referencias[149],'VALIJA-20261125-174');assert.equal(r.siguiente,175);});
@@ -49,7 +49,7 @@ test('el validador exige el tipo de envío correcto según el destino',()=>{
   r=run(1).records;r[0][110]='1';assert.throws(()=>C.validateRecords(r),/aduana/);
 });
 test('el validador detecta campos, marcas, fin, obligatorios y duplicados alterados',()=>{
-  for(const mutate of [r=>r[0].pop(),r=>r[0][0]='R',r=>r[1][0]='C',r=>r[0][185]='',r=>r[0][18]='',r=>r[1][45]=r[0][45],r=>r[0][13]='02',r=>r[0][1]='bad',r=>r[0][25]='a\tb']) {const r=run(2).records;mutate(r);assert.throws(()=>C.validateRecords(r));}
+  for(const mutate of [r=>r[0].pop(),r=>r[0][0]='R',r=>r[1][0]='C',r=>r[0][185]='',r=>{r[0][18]='';r[0][22]='';},r=>r[1][45]=r[0][45],r=>r[0][13]='02',r=>r[0][1]='bad',r=>r[0][25]='a\tb']) {const r=run(2).records;mutate(r);assert.throws(()=>C.validateRecords(r));}
 });
 test('el validador TXT rechaza LF, línea vacía y tabulador extra',()=>{const txt=run().txt;for(const bad of [txt.replace(/\r\n/g,'\n'),txt+'\r\n',txt.replace('\t','\t\t'),txt.slice(0,-2)])assert.throws(()=>C.validateTXT(bad));});
 test('referencias únicas entre remesas del día',()=>{const a=run(6),b=run(6,{}, {},{inicio:a.siguiente});assert.equal(new Set([...a.referencias,...b.referencias]).size,12);});
@@ -172,8 +172,8 @@ test('banco: domicilio de sucursal a nombre del vendedor, sin campos de oficina 
   assert.equal(r[C.F.via-1],'BANCO PRUEBA · PRUEBA');assert.equal(r[C.F.empresa-1],'');
   assert.equal(r[C.F.oficinaElegida-1],'');assert.equal(r[C.F.sms-1],'');
 });
-test('los tres tipos mantienen nombre, dos apellidos y dirección obligatorios',()=>{
-  for(const tipoDireccion of Object.keys(C.ADDRESS_TYPES)) for(const key of C.REQUIRED) {
+test('los tres tipos mantienen los campos obligatorios de dirección',()=>{
+  for(const tipoDireccion of Object.keys(C.ADDRESS_TYPES)) for(const key of C.requiredFields({tipoDireccion})) {
     if(key==='codigo')continue; // Automático al importar.
     assert.throws(()=>run(1,{...office,tipoDireccion,[key]:''}),/obligatorio/);
   }
@@ -209,4 +209,37 @@ test('productos de juego con aduana no se declaran automáticamente como Documen
   for(const cp of ['35008','38001','51001','52001']) for(const tipoDireccion of ['banco','correos']) {
     assert.throws(()=>run(1,{...office,tipoDireccion,cp}),/aduanera/);
   }
+});
+
+test('centro sin persona exporta empresa y tres campos personales vacíos',()=>{
+  const c={nombre:'',apellido1:'',apellido2:''};
+  const result=run(2,c);
+  assert.deepEqual(result.records[0].slice(18,21),['','','']);
+  assert.equal(result.records[0][22],base.nombreCentro);
+  assert.equal(C.validateTXT(result.txt),true);
+  assert.deepEqual(C.centerErrors({...base,...c}),[]);
+  assert.equal(C.reviewGroups(result.records)[0].centro,base.nombreCentro);
+});
+test('Registro y nombres completos no necesitan apellidos separados',()=>{
+  for(const nombre of ['Registro','Ana García López']) {
+    const r=run(1,{nombre,apellido1:'',apellido2:''}).records[0];
+    assert.deepEqual(r.slice(18,21),[nombre,'','']);
+  }
+});
+test('bancos y oficinas admiten apellidos vacíos pero exigen nombre del vendedor',()=>{
+  for(const tipoDireccion of ['banco','correos']) {
+    const c={...office,tipoDireccion,nombre:'Ana García López',apellido1:'',apellido2:''};
+    const r=run(1,c);
+    assert.equal(r.records[0][22],'');
+    assert.equal(C.validateTXT(r.txt),true);
+    assert.throws(()=>run(1,{...c,nombre:''}),/Nombre.*obligatorio/);
+    r.records[0][18]='';
+    assert.throws(()=>C.validateRecords(r.records),/nombre o empresa/);
+  }
+});
+test('importación normaliza campos personales omitidos sin bloquear centros',()=>{
+  const c={...base};delete c.nombre;delete c.apellido1;delete c.apellido2;
+  const [imported]=C.validateCenters([c]);
+  assert.deepEqual(C.centerErrors(imported),[]);
+  assert.deepEqual(C.cleanDraft([imported],{'TEST-1':2}),{'TEST-1':2});
 });
