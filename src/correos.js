@@ -27,10 +27,11 @@
   const TIPOS_VIA = Object.freeze({C:'Calle',AV:'Avenida',PLA:'Plaza',VIA:'Vía',ALA:'Alameda',AUP:'Autopista',
     AUV:'Autovía',BUL:'Bulevar',CAM:'Camino',CAR:'Carretera',GLO:'Glorieta',PAS:'Paseo',PAJ:'Pasaje',
     RON:'Ronda',SEC:'Sector',TRA:'Travesía',OTR:'Otros'});
-  const REQUIRED = Object.freeze(['codigo','nombreCentro','nombre','apellido1','apellido2','tipoVia','via','numero','cp','localidad','provincia']);
+  const REQUIRED = Object.freeze(['codigo','nombreCentro','tipoVia','via','numero','cp','localidad','provincia']);
   const ADDRESS_TYPES = Object.freeze({centro:'Centro',banco:'Banco',correos:'Oficina de Correos'});
   const addressType = c => c.tipoDireccion === undefined ? 'centro' : c.tipoDireccion;
-  const requiredFields = c => addressType(c)==='correos' ? [...REQUIRED,'oficinaElegida','sms'] : [...REQUIRED];
+  // Guía Correos 2018v002, campos 19–23: nombre o empresa; apellidos opcionales.
+  const requiredFields = c => addressType(c)==='correos' ? [...REQUIRED,'nombre','oficinaElegida','sms'] : addressType(c)==='banco' ? [...REQUIRED,'nombre'] : [...REQUIRED];
   const deliveryMode = c => addressType(c)==='correos' ? 'LS' : 'ST';
   // Banco/oficina es el lugar de recogida; el vendedor sigue siendo el destinatario.
   const exportStreet = c => addressType(c)==='centro' ? c.via : `${c.nombreCentro} · ${c.via}`;
@@ -196,9 +197,10 @@
       if (row[0]!==position(i,records.length)) fail(`Registro ${i+1}: posición C/R/F/U incorrecta.`);
       if (row[185]!=='E') fail(`Registro ${i+1}: falta el fin de registro E.`);
       if (row[1]!=='2018v002') fail(`Registro ${i+1}: estructura no soportada.`);
-      for (const k of ['nombre','apellido1','apellido2','tipoVia','via','numero','cp','localidad','provincia','referencia']) {
+      for (const k of ['tipoVia','via','numero','cp','localidad','provincia','referencia']) {
         if (!row[F[k]-1].trim()) fail(`Registro ${i+1}: falta ${k}.`);
       }
+      if (!row[F.nombre-1].trim() && !row[F.empresa-1].trim()) fail(`Registro ${i+1}: falta nombre o empresa del destinatario.`);
       for (const [key,[label,max]] of Object.entries(CENTER_FIELDS)) {
         const field=key==='nombreCentro'?F.empresa:F[key];
         if (!field) continue;

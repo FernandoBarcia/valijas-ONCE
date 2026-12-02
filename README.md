@@ -21,7 +21,9 @@ Marca con la estrella las direcciones habituales para tenerlas a mano en la pant
 2. Pulsa **Revisar antes de generar** para comprobar las direcciones, las cantidades y las referencias. La revisión no reserva referencias.
 3. Pulsa **Generar TXT Correos** y carga el archivo desde **Importar fichero** en Correos.
 
-Al crear una dirección se elige **Centro**, **Banco** u **Oficina de Correos**. Las fichas antiguas se consideran centros. Nombre, primer apellido, segundo apellido y los datos de dirección mantienen sus requisitos en los tres tipos.
+Al crear una dirección se elige **Centro**, **Banco** u **Oficina de Correos**. Las fichas antiguas se consideran centros. En centros basta con el nombre del centro: nombre y apellidos son opcionales, y se puede indicar Registro como nombre o departamento. En bancos y oficinas se exige el nombre del vendedor destinatario (puede contener el nombre completo); los apellidos separados son opcionales. Los requisitos de dirección se mantienen.
+
+La guía de Correos incluida en `docs/guia-correos-formato-2018v002.pdf` establece que el campo 19 (Nombre) es obligatorio solo si no se rellena el 23 (Empresa); los campos 20 y 21 (Apellidos) son opcionales. La exportación conserva esos campos vacíos, sin inventar datos.
 
 - **Centro:** entrega a domicilio, como hasta ahora.
 - **Banco:** entrega a domicilio en la sucursal, a nombre del vendedor. El banco se incluye como lugar de recogida en la dirección, no como empresa destinataria.
