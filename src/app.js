@@ -225,7 +225,7 @@
       const type=$('address-type').value, form=$('center-form');
       $('center-fields').hidden=!type;
       const required=C.requiredFields({tipoDireccion:type});
-      const labels={nombreCentro:type==='banco'?'Banco y sucursal':type==='correos'?'Nombre de la oficina de Correos':'Nombre del centro',nombre:type==='centro'?'Nombre del destinatario':'Nombre del vendedor destinatario'};
+      const labels={nombreCentro:type==='banco'?'Banco y sucursal':type==='correos'?'Nombre de la oficina de Correos':'Nombre del centro',nombre:type==='centro'?'Nombre o departamento (opcional)':'Nombre completo del vendedor destinatario'};
       for(const [key,[label]] of Object.entries(C.CENTER_FIELDS)) {
         const input=form.elements[key], officeOnly=['oficinaElegida','sms'].includes(key);
         input.parentElement.hidden=officeOnly && type!=='correos';
@@ -234,7 +234,7 @@
         input.setAttribute('aria-describedby','required-help');
         input.parentElement.querySelector('[data-label]').textContent=(labels[key]||label)+(required.includes(key)?' *':'');
       }
-      $('address-mode').textContent=!type?'Elige primero el tipo de dirección.':type==='correos'?'Recogida en oficina elegida. Introduce la dirección de la oficina, su Codired y el móvil del vendedor para el aviso SMS.':type==='banco'?'Entrega a domicilio en la sucursal bancaria, a nombre del vendedor que recogerá el envío. Introduce la dirección de la sucursal.':'Entrega a domicilio en el centro.';
+      $('address-mode').textContent=!type?'Elige primero el tipo de dirección.':type==='correos'?'Recogida en oficina elegida. Introduce la dirección de la oficina, su Codired y el móvil del vendedor para el aviso SMS. Puedes escribir el nombre completo en Nombre; los apellidos separados son opcionales.':type==='banco'?'Entrega a domicilio en la sucursal bancaria, a nombre del vendedor que recogerá el envío. Introduce la dirección de la sucursal. Puedes escribir el nombre completo del vendedor en Nombre; los apellidos separados son opcionales.':'Entrega a domicilio en el centro. Nombre y apellidos opcionales: puedes indicar Registro como departamento o dejarlos vacíos. El nombre del centro identifica al destinatario.';
     }
     $('address-type').onchange=updateAddressFields;
     updateAddressFields();
