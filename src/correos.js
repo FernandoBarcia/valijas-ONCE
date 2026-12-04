@@ -4,7 +4,7 @@
   else root.Correos = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const VERSION = '1.5.1';
+  const VERSION = '1.5.2';
   const DEFAULTS = Object.freeze({estructura:'2018v002', producto:'S0235', etiquetador:'9KAQ',
     modalidad:'ST', pais:'ES', peso:'1000', largo:'20', alto:'15', ancho:'20',
     prefijo:'VALIJA', normalizarEnie:true, codificacion:'windows-1252'});
@@ -141,7 +141,7 @@
     if (c.estructura!=='2018v002') fail('Solo está implementada la estructura 2018v002.');
     const products=forRecord && c.modalidad==='LS'?['S0236','S0133']:['S0235','S0132'];
     if (!products.includes(c.producto)) fail('Producto no compatible con la modalidad de entrega.');
-    if (!/^[A-Z0-9]{4}$/.test(c.etiquetador)) fail('Código etiquetador: cuatro letras mayúsculas o dígitos.');
+    if (typeof c.etiquetador!=='string' || (c.etiquetador!=='' && !/^[A-Z0-9]{4}$/.test(c.etiquetador))) fail('Código etiquetador: déjalo vacío o introduce cuatro letras mayúsculas o dígitos.');
     if (c.pais!=='ES' || !(forRecord?['ST','LS']:['ST']).includes(c.modalidad)) fail('Esta versión admite España y entrega a domicilio (ES / ST).');
     for (const k of ['peso','largo','alto','ancho']) {
       if (typeof c[k]!=='string' || !/^[1-9]\d*$/.test(c[k]) || c[k].length>(k==='peso'?5:3)) fail(`${k}: introduce un entero positivo de hasta ${k==='peso'?5:3} dígitos.`);

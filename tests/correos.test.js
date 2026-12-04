@@ -210,3 +210,17 @@ test('productos de juego con aduana no se declaran automáticamente como Documen
     assert.throws(()=>run(1,{...office,tipoDireccion,cp}),/aduanera/);
   }
 });
+
+test('código etiquetador opcional: TXT conserva el campo 5 vacío sin desplazar columnas',()=>{
+  const result=run(2,{}, {etiquetador:''});
+  const expected=run(2).records.map(row=>{const copy=[...row];copy[4]='';return copy;});
+  assert.deepEqual(result.records,expected);
+  assert.equal(C.validateTXT(result.txt),true);
+  assert.deepEqual(result.txt.slice(0,-2).split('\r\n').map(line=>line.split('\t')),expected);
+  assert.doesNotThrow(()=>C.validateConfig(JSON.parse(JSON.stringify({...C.DEFAULTS,etiquetador:''}))));
+});
+test('código etiquetador informado conserva la validación de formato y tipo',()=>{
+  for(const etiquetador of ['AB','ABCDE','abcd','A B1','    ',null,undefined,1234])
+    assert.throws(()=>run(1,{}, {etiquetador}),/Código etiquetador/);
+  assert.equal(run(1,{}, {etiquetador:'AB12'}).records[0][4],'AB12');
+});
