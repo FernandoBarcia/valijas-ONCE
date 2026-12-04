@@ -31,6 +31,8 @@ Se pueden guardar varias fichas para vendedores que recojan en la misma oficina.
 
 Cada TXT admite hasta **150 bultos**, con un registro por bulto. La herramienta prepara envíos nacionales a domicilio o con recogida en oficina con **Paq Premium** o **Paq Estándar**, con el mismo peso y medidas para todos los bultos de la remesa. Para **Canarias, Ceuta y Melilla**, las valijas a centros mantienen la declaración como **Documentos**. Los envíos de productos de juego a bancos u oficinas quedan bloqueados: todavía no se implementan sus datos aduaneros de mercancías.
 
+El código etiquetador no se solicita ni se exporta. El campo 5 del TXT permanece vacío; los códigos guardados en versiones anteriores se ignoran también al restaurar copias.
+
 ## Copias de seguridad y actualizaciones
 
 La agenda se guarda en el navegador con el que abres el HTML. En **Configuración → Copia de seguridad** puedes descargar un JSON que incluye direcciones y favoritos, configuración, cantidades en curso y contadores de referencias. Las agendas y copias anteriores siguen siendo compatibles.

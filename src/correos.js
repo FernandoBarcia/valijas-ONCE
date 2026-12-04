@@ -4,8 +4,8 @@
   else root.Correos = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const VERSION = '1.5.2';
-  const DEFAULTS = Object.freeze({estructura:'2018v002', producto:'S0235', etiquetador:'9KAQ',
+  const VERSION = '1.5.3';
+  const DEFAULTS = Object.freeze({estructura:'2018v002', producto:'S0235',
     modalidad:'ST', pais:'ES', peso:'1000', largo:'20', alto:'15', ancho:'20',
     prefijo:'VALIJA', normalizarEnie:true, codificacion:'windows-1252'});
   // Posiciones humanas (1..186), contrastadas con PlantillaFicheroFormatoUnico.xls.
@@ -141,7 +141,6 @@
     if (c.estructura!=='2018v002') fail('Solo está implementada la estructura 2018v002.');
     const products=forRecord && c.modalidad==='LS'?['S0236','S0133']:['S0235','S0132'];
     if (!products.includes(c.producto)) fail('Producto no compatible con la modalidad de entrega.');
-    if (typeof c.etiquetador!=='string' || (c.etiquetador!=='' && !/^[A-Z0-9]{4}$/.test(c.etiquetador))) fail('Código etiquetador: déjalo vacío o introduce cuatro letras mayúsculas o dígitos.');
     if (c.pais!=='ES' || !(forRecord?['ST','LS']:['ST']).includes(c.modalidad)) fail('Esta versión admite España y entrega a domicilio (ES / ST).');
     for (const k of ['peso','largo','alto','ancho']) {
       if (typeof c[k]!=='string' || !/^[1-9]\d*$/.test(c[k]) || c[k].length>(k==='peso'?5:3)) fail(`${k}: introduce un entero positivo de hasta ${k==='peso'?5:3} dígitos.`);
@@ -195,6 +194,7 @@
       for (let k=0;k<186;k++) if (typeof row[k]!=='string' || CTRL.test(row[k])) fail(`Registro ${i+1}, campo ${k+1}: texto no válido.`);
       if (row[0]!==position(i,records.length)) fail(`Registro ${i+1}: posición C/R/F/U incorrecta.`);
       if (row[185]!=='E') fail(`Registro ${i+1}: falta el fin de registro E.`);
+      if (row[F.etiquetador-1]!=='') fail(`Registro ${i+1}: el código etiquetador debe estar vacío.`);
       if (row[1]!=='2018v002') fail(`Registro ${i+1}: estructura no soportada.`);
       for (const k of ['nombre','apellido1','apellido2','tipoVia','via','numero','cp','localidad','provincia','referencia']) {
         if (!row[F[k]-1].trim()) fail(`Registro ${i+1}: falta ${k}.`);
@@ -215,7 +215,7 @@
       if (row[13]!=='01' || row[14]!=='01') fail(`Registro ${i+1}: cada bulto debe ser una expedición independiente.`);
       if (refs.has(row[45])) fail('Las referencias de envío se repiten.');
       refs.add(row[45]);
-      validateConfig({...DEFAULTS,estructura:row[1],producto:row[2],etiquetador:row[4],pais:row[37],modalidad:row[48],peso:row[49],largo:row[50],alto:row[51],ancho:row[52]},true);
+      validateConfig({...DEFAULTS,estructura:row[1],producto:row[2],pais:row[37],modalidad:row[48],peso:row[49],largo:row[50],alto:row[51],ancho:row[52]},true);
     });
     return true;
   }
@@ -248,10 +248,11 @@
     }
     if (inicio+parcels.length-1>999999) fail('Se ha superado el límite del contador de referencias.');
     const records=parcels.map((c,i)=>{
+      // El campo 5 queda vacío, incluso con configuraciones de versiones anteriores.
       const row=Array(186).fill('');
       const set=(key,value)=>{row[F[key]-1]=value;};
       set('posicion',position(i,parcels.length));
-      for (const key of ['estructura','producto','etiquetador','pais','modalidad','peso','largo','alto','ancho']) set(key,config[key]);
+      for (const key of ['estructura','producto','pais','modalidad','peso','largo','alto','ancho']) set(key,config[key]);
       for (const key of ['nombre','apellido1','apellido2']) set(key,normalizeName(c[key],config.normalizarEnie));
       for (const key of ['tipoVia','via','complemento','numero','localidad','provincia','cp','telefono']) set(key,c[key]);
       set('via',exportStreet(c));

@@ -30,7 +30,7 @@ test('rechaza direcciones inactivas y pendientes',()=>{assert.throws(()=>run(1,{
 test('rechaza cantidades inválidas y remesa vacía',()=>{for(const n of [0,-1,1.5,151,NaN,Infinity])assert.throws(()=>run(n));assert.throws(()=>run(1,{}, {},{destinos:[]}));});
 test('máximo 150 y contador continuo',()=>{const r=run(150,{}, {},{inicio:25});assert.equal(r.records.length,150);assert.equal(r.referencias[149],'VALIJA-20261125-174');assert.equal(r.siguiente,175);});
 test('el límite aplica a la remesa completa',()=>assert.throws(()=>run(1,{}, {},{centros:[base,{...base,codigo:'TEST-2'}],destinos:[{codigo:'TEST-1',bultos:100},{codigo:'TEST-2',bultos:51}]}),/150/));
-test('registro usa las posiciones oficiales y campos vacíos',()=>{const r=run().records[0];assert.deepEqual([r[1],r[2],r[4],r[13],r[14],r[22],r[37],r[45],r[48],r[49],r[50],r[51],r[52],r[185]],['2018v002','S0235','9KAQ','01','01','CENTRO DE PRUEBA','ES','VALIJA-20261125-001','ST','1000','20','15','20','E']);assert.equal(r[3],'');assert.equal(r[162],'');});
+test('registro usa las posiciones oficiales y campos vacíos',()=>{const r=run().records[0];assert.deepEqual([r[1],r[2],r[4],r[13],r[14],r[22],r[37],r[45],r[48],r[49],r[50],r[51],r[52],r[185]],['2018v002','S0235','','01','01','CENTRO DE PRUEBA','ES','VALIJA-20261125-001','ST','1000','20','15','20','E']);assert.equal(r[3],'');assert.equal(r[162],'');});
 test('sin encabezado, CRLF incluido al final y sin LF sueltos',()=>{const r=run(2);assert.ok(r.txt.startsWith('C\t2018v002\t'));assert.ok(r.txt.endsWith('\tE\r\n'));assert.ok(!r.txt.replace(/\r\n/g,'').includes('\n'));});
 test('codificación Windows-1252 conserva Ñ con byte D1',()=>{const r=run();assert.ok(r.bytes.includes(0xD1));assert.equal(new TextDecoder('windows-1252').decode(r.bytes),r.txt);assert.notEqual(r.bytes[0],0xEF);});
 test('UTF-8 y BOM opcional',()=>{const a=run(1,{}, {codificacion:'utf-8'}),b=run(1,{}, {codificacion:'utf-8-bom'});assert.equal(new TextDecoder().decode(a.bytes),a.txt);assert.deepEqual(Array.from(b.bytes.slice(0,3)),[239,187,191]);assert.equal(new TextDecoder().decode(b.bytes),b.txt);});
@@ -38,7 +38,7 @@ test('Windows-1252 rechaza caracteres irrepresentables sin sustituirlos',()=>{as
 test('Windows-1252 asigna símbolos europeos correctamente',()=>assert.deepEqual(Array.from(C.encode('€ŒŸ','windows-1252')),[128,140,159]));
 test('rechaza tabuladores, saltos y controles en cualquier campo',()=>{for(const s of ['A\tB','A\nB','A\rB','A\u0000B','A\u2028B'])assert.throws(()=>run(1,{via:s}),/control/);});
 test('longitudes, CP no numérico y CP numérico sin texto se rechazan',()=>{assert.throws(()=>run(1,{numero:'123456'}),/máximo/);assert.throws(()=>run(1,{cp:'1001'}),/cinco/);assert.throws(()=>run(1,{cp:1001}),/texto/);assert.throws(()=>run(1,{cp:'99000'}),/provincia/);});
-test('no admite productos o perfiles sin implementar',()=>{for(const cfg of [{producto:'XXXXX'},{modalidad:'LS'},{pais:'PT'},{estructura:'2026v001'},{peso:'0'},{alto:'1.5'},{etiquetador:'AB'},{prefijo:'a\tb'}])assert.throws(()=>run(1,{},cfg));});
+test('no admite productos o perfiles sin implementar',()=>{for(const cfg of [{producto:'XXXXX'},{modalidad:'LS'},{pais:'PT'},{estructura:'2026v001'},{peso:'0'},{alto:'1.5'},{prefijo:'a\tb'}])assert.throws(()=>run(1,{},cfg));});
 test('Canarias, Ceuta y Melilla salen como Documentos (campo 111 = 1)',()=>{
   for(const cp of ['35008','38001','51001','52001']){const r=run(2,{cp});assert.ok(r.records.every(row=>row[110]==='1'));assert.ok(r.records.every(row=>row.slice(111,156).every(v=>v==='')));}
   assert.equal(run(1,{cp:'15003'}).records[0][110],'','península sin datos de aduana');
@@ -211,16 +211,25 @@ test('productos de juego con aduana no se declaran automáticamente como Documen
   }
 });
 
-test('código etiquetador opcional: TXT conserva el campo 5 vacío sin desplazar columnas',()=>{
-  const result=run(2,{}, {etiquetador:''});
-  const expected=run(2).records.map(row=>{const copy=[...row];copy[4]='';return copy;});
-  assert.deepEqual(result.records,expected);
-  assert.equal(C.validateTXT(result.txt),true);
-  assert.deepEqual(result.txt.slice(0,-2).split('\r\n').map(line=>line.split('\t')),expected);
-  assert.doesNotThrow(()=>C.validateConfig(JSON.parse(JSON.stringify({...C.DEFAULTS,etiquetador:''}))));
+test('ignora códigos etiquetadores antiguos conservando todas las columnas del TXT',()=>{
+  const expected=run(2);
+  assert.ok(expected.records.every(row=>row[4]===''));
+  for(const etiquetador of ['9KAQ','AB12','',null]) {
+    const config=JSON.parse(JSON.stringify({...C.DEFAULTS,etiquetador}));
+    const result=run(2,{},config);
+    assert.equal(result.txt,expected.txt);
+    assert.equal(C.validateTXT(result.txt),true);
+    assert.ok(result.txt.slice(0,-2).split('\r\n').every(line=>line.split('\t').length===186));
+  }
 });
-test('código etiquetador informado conserva la validación de formato y tipo',()=>{
-  for(const etiquetador of ['AB','ABCDE','abcd','A B1','    ',null,undefined,1234])
-    assert.throws(()=>run(1,{}, {etiquetador}),/Código etiquetador/);
-  assert.equal(run(1,{}, {etiquetador:'AB12'}).records[0][4],'AB12');
+test('no exporta código etiquetador con ningún producto ni modalidad',()=>{
+  for(const producto of ['S0235','S0132']) for(const recipient of [{},office]) {
+    const result=run(1,recipient,{producto,etiquetador:'9KAQ'});
+    assert.equal(result.records[0][4],'');
+    assert.equal(C.validateTXT(result.txt),true);
+  }
+});
+test('validador rechaza un TXT alterado que incluya código etiquetador',()=>{
+  const rows=run().records;rows[0][4]='9KAQ';
+  assert.throws(()=>C.validateRecords(rows),/etiquetador/);
 });

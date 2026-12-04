@@ -12,7 +12,7 @@
   function parseState(raw) {
     const data=JSON.parse(raw);
     if (data.schema!==1) throw Error('Versión de copia no soportada.');
-    const centros=C.validateCenters(data.centros,{allowLegacyCharacters:true}), config={...data.config}; C.validateConfig(config);
+    const centros=C.validateCenters(data.centros,{allowLegacyCharacters:true}), config={...data.config}; delete config.etiquetador; C.validateConfig(config);
     const counters=C.validateCounters(data.counters), draft=C.cleanDraft(centros,data.draft);
     return {schema:1,centros,config,counters,draft};
   }
