@@ -244,15 +244,19 @@
       const errors=centerErrors(c);
       if (errors.length) fail(`${c.nombreCentro}: ${errors.join(' ')}`);
       if (parcels.length+d.bultos>150) fail('Máximo 150 paquetes por archivo, según la pantalla de importación.');
-      for (let i=0;i<d.bultos;i++) parcels.push(c);
+      if (d.paquetes!==undefined && (!Array.isArray(d.paquetes) || d.paquetes.length>d.bultos)) fail('Paquetes no válidos.');
+      for (let i=0;i<d.bultos;i++) {
+        const medidas=parcelConfig(config,d.paquetes?.[i]);
+        parcels.push({centro:c,medidas});
+      }
     }
     if (inicio+parcels.length-1>999999) fail('Se ha superado el límite del contador de referencias.');
-    const records=parcels.map((c,i)=>{
+    const records=parcels.map(({centro:c,medidas},i)=>{
       // El campo 5 queda vacío, incluso con configuraciones de versiones anteriores.
       const row=Array(186).fill('');
       const set=(key,value)=>{row[F[key]-1]=value;};
       set('posicion',position(i,parcels.length));
-      for (const key of ['estructura','producto','pais','modalidad','peso','largo','alto','ancho']) set(key,config[key]);
+      for (const key of ['estructura','producto','pais','modalidad','peso','largo','alto','ancho']) set(key,medidas[key]);
       for (const key of ['nombre','apellido1','apellido2']) set(key,normalizeName(c[key],config.normalizarEnie));
       for (const key of ['tipoVia','via','complemento','numero','localidad','provincia','cp','telefono']) set(key,c[key]);
       set('via',exportStreet(c));
@@ -281,6 +285,29 @@
     return typeof value==='string' && /^\d+$/.test(value) ? Number(value) : NaN;
   }
   // Cantidades guardadas: solo enteros de 0 a 150, y 0 para las direcciones que no pueden recibir envíos.
+  const PARCEL_FIELDS=['peso','largo','alto','ancho'];
+  function parcelConfig(config,parcel) {
+    if(parcel!=null && (typeof parcel!=='object' || Array.isArray(parcel))) fail('Medidas del paquete no válidas.');
+    const result={...config};
+    for(const key of PARCEL_FIELDS) if(parcel && Object.hasOwn(parcel,key)) result[key]=parcel[key];
+    validateConfig(result);
+    return result;
+  }
+  function cleanParcels(centros,draft,parcels,config) {
+    const result={};
+    if(parcels==null) return result;
+    if(typeof parcels!=='object' || Array.isArray(parcels)) fail('Paquetes no válidos.');
+    for(const c of centros) {
+      const entries=parcels[c.codigo];
+      if(entries===undefined || !draft[c.codigo]) continue;
+      if(!Array.isArray(entries)) fail('Paquetes no válidos.');
+      result[c.codigo]=entries.slice(0,draft[c.codigo]).map(p=>{
+        parcelConfig(config,p);
+        return p==null?null:Object.fromEntries(PARCEL_FIELDS.filter(k=>Object.hasOwn(p,k)).map(k=>[k,p[k]]));
+      });
+    }
+    return result;
+  }
   function cleanDraft(centros, draft) {
     const result={};
     if (!draft || typeof draft!=='object') return result;
@@ -296,9 +323,9 @@
     for (const r of records) {
       const destinatario=[get(r,'nombre'),get(r,'apellido1'),get(r,'apellido2')].filter(Boolean).join(' ');
       const direccion=[get(r,'tipoVia'),get(r,'via'),get(r,'numero'),get(r,'complemento')].filter(Boolean).join(' ');
-      const key=[get(r,'empresa'),destinatario,direccion,get(r,'cp'),get(r,'modalidad'),get(r,'oficinaElegida'),get(r,'sms'),get(r,'producto')].join('|'), last=groups.at(-1);
+      const key=[get(r,'empresa'),destinatario,direccion,get(r,'cp'),get(r,'modalidad'),get(r,'oficinaElegida'),get(r,'sms'),get(r,'producto'),...PARCEL_FIELDS.map(k=>get(r,k))].join('|'), last=groups.at(-1);
       if (last && last.key===key) { last.bultos++; last.hasta=get(r,'referencia'); continue; }
-      groups.push({key,centro:get(r,'empresa')||destinatario,modalidad:get(r,'modalidad'),oficinaElegida:get(r,'oficinaElegida'),sms:get(r,'sms'),producto:get(r,'producto'),destinatario,direccion,cp:get(r,'cp'),localidad:get(r,'localidad'),
+      groups.push({...Object.fromEntries(PARCEL_FIELDS.map(k=>[k,get(r,k)])),key,centro:get(r,'empresa')||destinatario,modalidad:get(r,'modalidad'),oficinaElegida:get(r,'oficinaElegida'),sms:get(r,'sms'),producto:get(r,'producto'),destinatario,direccion,cp:get(r,'cp'),localidad:get(r,'localidad'),
         provincia:get(r,'provincia'),documentos:get(r,'tipoEnvio')===DOCUMENTOS,bultos:1,desde:get(r,'referencia'),hasta:get(r,'referencia')});
     }
     return groups.map(({key,...g})=>g);
@@ -319,6 +346,6 @@
   }
   return {VERSION,DEFAULTS,F,CENTER_FIELDS,REQUIRED,ADDRESS_TYPES,addressType,requiredFields,deliveryMode,exportStreet,centerErrors,validateCenters,planCenterImport,nextCode,TIPOS_VIA,validateConfig,dateKey,
     normalizeName,encode,validateRecords,validateTXT,generate,validateCounters,mergeCounters,
-    quantityFrom,cleanDraft,reviewGroups};
+    parcelConfig,cleanParcels,quantityFrom,cleanDraft,reviewGroups};
 });
 

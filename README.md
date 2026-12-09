@@ -29,7 +29,7 @@ Al crear una dirección se elige **Centro**, **Banco** u **Oficina de Correos**.
 
 Se pueden guardar varias fichas para vendedores que recojan en la misma oficina. La revisión previa muestra modalidad, Codired y móvil SMS. Los códigos se comprueban por formato; la app sin conexión no verifica que una oficina esté operativa.
 
-Cada TXT admite hasta **150 bultos**, con un registro por bulto. La herramienta prepara envíos nacionales a domicilio o con recogida en oficina con **Paq Premium** o **Paq Estándar**, con el mismo peso y medidas para todos los bultos de la remesa. Para **Canarias, Ceuta y Melilla**, las valijas a centros mantienen la declaración como **Documentos**. Los envíos de productos de juego a bancos u oficinas quedan bloqueados: todavía no se implementan sus datos aduaneros de mercancías.
+Cada TXT admite hasta **150 bultos**, con un registro por bulto. La herramienta prepara envíos nacionales a domicilio o con recogida en oficina con **Paq Premium** o **Paq Estándar**, con peso y medidas predeterminados y personalizables por bulto desde **Editar paquetes**. Los campos vacíos heredan Configuración; los personalizados se conservan en la copia completa. Reducir la cantidad elimina las personalizaciones de los bultos retirados y Nuevo envío las vacía. Para **Canarias, Ceuta y Melilla**, las valijas a centros mantienen la declaración como **Documentos**. Los envíos de productos de juego a bancos u oficinas quedan bloqueados: todavía no se implementan sus datos aduaneros de mercancías.
 
 El código etiquetador no se solicita ni se exporta. El campo 5 del TXT permanece vacío; los códigos guardados en versiones anteriores se ignoran también al restaurar copias.
 
