@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 1.6.1
+
+- Corregida la pérdida de pesos y medidas al borrar o sustituir los dígitos de la cantidad de bultos.
+- Las medidas solo se descartan al confirmar una reducción o al restablecer deliberadamente el envío. Un campo vacío conserva la cantidad anterior.
+
 ## 1.6.0 — 2026-12-09
 
 - Edición individual del peso y las medidas de cada bulto mediante «Editar paquetes».
