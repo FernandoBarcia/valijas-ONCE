@@ -233,3 +233,23 @@ test('validador rechaza un TXT alterado que incluya código etiquetador',()=>{
   const rows=run().records;rows[0][4]='9KAQ';
   assert.throws(()=>C.validateRecords(rows),/etiquetador/);
 });
+test('paquetes distintos en un TXT, herencia parcial y revisión fiel',()=>{
+  const result=run(3,{}, {},{destinos:[{codigo:base.codigo,bultos:3,paquetes:[{peso:'2500',largo:'40',alto:'30',ancho:'25'},null,{peso:'500'}]}]});
+  assert.deepEqual(result.records.map(r=>r.slice(49,53)),[['2500','40','30','25'],['1000','20','15','20'],['500','20','15','20']]);
+  assert.deepEqual(C.reviewGroups(result.records).map(g=>g.peso),['2500','1000','500']);
+  assert.equal(C.validateTXT(result.txt),true);
+});
+test('valida cada paquete y no permite modificar el producto mediante sus campos',()=>{
+  for(const p of [{peso:'0'},{alto:'1.5'},{ancho:'1000'},{peso:'100000'},'incorrecto'])
+    assert.throws(()=>run(1,{}, {},{destinos:[{codigo:base.codigo,bultos:1,paquetes:[p]}]}));
+  const r=run(1,{}, {},{destinos:[{codigo:base.codigo,bultos:1,paquetes:[{producto:'S0132',peso:'250'}]}]});
+  assert.equal(r.records[0][2],C.DEFAULTS.producto);
+});
+test('copias antiguas y nuevas, bultos retirados y campos heredados',()=>{
+  assert.deepEqual(C.cleanParcels([base],{[base.codigo]:2},undefined,C.DEFAULTS),{});
+  const data=JSON.parse(JSON.stringify({[base.codigo]:[{peso:'500'},null,{alto:'50'}]}));
+  const restored=C.cleanParcels([base],{[base.codigo]:2},data,C.DEFAULTS);
+  assert.deepEqual(restored[base.codigo],[{peso:'500'},null]);
+  assert.deepEqual(C.cleanParcels([base],{},data,C.DEFAULTS),{});
+  assert.equal(C.parcelConfig({...C.DEFAULTS,alto:'60'},restored[base.codigo][0]).alto,'60');
+});

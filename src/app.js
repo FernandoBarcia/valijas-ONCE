@@ -3,7 +3,7 @@
   'use strict';
   const C=window.Correos, $=id=>document.getElementById(id), KEY='valijas-once-v1';
   const original=C.validateCenters(JSON.parse($('initial-centers').textContent),{allowLegacyCharacters:true});
-  let state={schema:1,centros:original,config:{...C.DEFAULTS},counters:{},draft:{}};
+  let state={schema:1,centros:original,config:{...C.DEFAULTS},counters:{},draft:{},parcels:{}};
   let storageOK=true, storageDamaged=false, lastFile=null, editing=null, fileAction=null, busy=false, messageSource=null;
   const escape=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   function message(s,error=false,source=null) { $('message').hidden=false; $('message').textContent=s; $('message').className=error?'error':''; messageSource=source; }
@@ -14,7 +14,7 @@
     if (data.schema!==1) throw Error('Versión de copia no soportada.');
     const centros=C.validateCenters(data.centros,{allowLegacyCharacters:true}), config={...data.config}; delete config.etiquetador; C.validateConfig(config);
     const counters=C.validateCounters(data.counters), draft=C.cleanDraft(centros,data.draft);
-    return {schema:1,centros,config,counters,draft};
+    return {schema:1,centros,config,counters,draft,parcels:C.cleanParcels(centros,draft,data.parcels,config)};
   }
   try {
     const saved=localStorage.getItem(KEY);
@@ -86,7 +86,7 @@
     const q=$('search').value.trim(), centers=visibleRows();
     $('destinations').innerHTML=centers.map(c=>{
       const errors=C.centerErrors(c), blocked=errors.length>0;
-      return `<tr data-center="${escape(c.codigo)}" class="${quantity(c)>0?'selected':''}"><td><span class="destination-title">${escape(c.nombreCentro)}</span><span class="destination-meta">${escape(C.ADDRESS_TYPES[C.addressType(c)])} · ${escape([c.nombre,c.apellido1,c.apellido2].filter(Boolean).join(' '))}</span><span class="destination-meta">${escape(c.via)} ${escape(c.numero)} · ${escape(c.cp)} ${escape(c.localidad)}</span>${blocked?`<span class="destination-warning">${escape(errors[0])} Revisa esta dirección en la agenda.</span>`:''}</td><td><input class="qty" type="number" min="0" max="150" step="1" value="${escape(quantity(c))}" aria-label="Bultos para ${escape(c.nombreCentro)}" ${blocked?'disabled':''}></td><td><button class="reset-quantity quiet" title="Poner a 0" aria-label="Poner a 0 los bultos para ${escape(c.nombreCentro)}" ${blocked||quantity(c)===0?'disabled':''}><span aria-hidden="true">↺</span></button></td></tr>`;
+      return `<tr data-center="${escape(c.codigo)}" class="${quantity(c)>0?'selected':''}"><td><span class="destination-title">${escape(c.nombreCentro)}</span><span class="destination-meta">${escape(C.ADDRESS_TYPES[C.addressType(c)])} · ${escape([c.nombre,c.apellido1,c.apellido2].filter(Boolean).join(' '))}</span><span class="destination-meta">${escape(c.via)} ${escape(c.numero)} · ${escape(c.cp)} ${escape(c.localidad)}</span>${blocked?`<span class="destination-warning">${escape(errors[0])} Revisa esta dirección en la agenda.</span>`:''}</td><td><input class="qty" type="number" min="0" max="150" step="1" value="${escape(quantity(c))}" aria-label="Bultos para ${escape(c.nombreCentro)}" ${blocked?'disabled':''}></td><td><button class="edit-parcels secondary" ${blocked||!Number.isInteger(quantity(c))||quantity(c)<1?'disabled':''}>Editar paquetes</button><button class="reset-quantity quiet" title="Poner a 0" aria-label="Poner a 0 los bultos para ${escape(c.nombreCentro)}" ${blocked||quantity(c)===0?'disabled':''}><span aria-hidden="true">↺</span></button></td></tr>`;
     }).join('')||'<tr><td colspan="3">No hay direcciones que coincidan con la búsqueda.</td></tr>';
     const available=state.centros.filter(c=>C.centerErrors(c).length===0).length;
     const scope=q?`${centers.length} resultados en toda la agenda`:favoritos()?`Mostrando favoritos (${centers.length} de ${state.centros.length} direcciones) · Busca para ver el resto`:'Mostrando todas las direcciones · Marca favoritos en Direcciones para ver aquí solo esos';
@@ -105,7 +105,7 @@
     $('dest-total').textContent=selected.length?`${selected.length} ${selected.length===1?'destino seleccionado':'destinos seleccionados'}`:'Ningún destino seleccionado';
     $('summary-list').innerHTML=selected.map(([c,n])=>`<li><span>${escape(shortName(c))}</span><b>${n}</b></li>`).join('');
     $('service').textContent=state.config.producto==='S0235'?'Paq Premium':'Paq Estándar';
-    $('dimensions').textContent=`${state.config.peso} g · ${state.config.largo} × ${state.config.alto} × ${state.config.ancho} cm`;
+    $('dimensions').textContent=`${state.config.peso} g · ${state.config.largo} × ${state.config.alto} × ${state.config.ancho} cm (predeterminados)`;
     $('generate').disabled=$('review').disabled=!total||invalid||total>150||busy||!startValid();
     if(invalid) message('Los bultos deben ser un número entero entre 0 y 150.',true,'quantity'); else clearMessage('quantity');
     if(total>150) message('El envío supera los 150 paquetes. Reduce las cantidades o prepara varios archivos.',true,'limit'); else clearMessage('limit');
@@ -130,7 +130,7 @@
       state.counters=C.mergeCounters(state.counters,saved.counters);
     }
     if(!Number.isInteger(start)||start<minimumStart()) throw Error(`Usa un número de referencia igual o superior a ${minimumStart()}.`);
-    const destinos=state.centros.filter(c=>quantity(c)!==0).map(c=>({codigo:c.codigo,bultos:quantity(c)}));
+    const destinos=state.centros.filter(c=>quantity(c)!==0).map(c=>({codigo:c.codigo,bultos:quantity(c),paquetes:state.parcels[c.codigo]}));
     const result=C.generate({centros:state.centros,destinos,config:state.config,inicio:start});
     const nextState={...state,counters:{...state.counters,[counterKey()]:result.siguiente}};
     if(!persist(nextState)) throw Error('No se pudo guardar la reserva de referencias. Comprueba el almacenamiento del navegador antes de volver a generar.');
@@ -151,12 +151,12 @@
   // Revisar: el mismo cálculo que Generar, sin guardar contadores ni descargar nada.
   $('review').onclick=()=>{
     try {
-      const destinos=state.centros.filter(c=>quantity(c)!==0).map(c=>({codigo:c.codigo,bultos:quantity(c)}));
+      const destinos=state.centros.filter(c=>quantity(c)!==0).map(c=>({codigo:c.codigo,bultos:quantity(c),paquetes:state.parcels[c.codigo]}));
       const result=C.generate({centros:state.centros,destinos,config:state.config,inicio:Number($('start').value)});
       const groups=C.reviewGroups(result.records), tail=ref=>ref.slice(ref.lastIndexOf('-')+1);
       const encoding={'windows-1252':'Windows-1252','utf-8':'UTF-8','utf-8-bom':'UTF-8 con BOM'}[state.config.codificacion];
-      $('review-summary').textContent=`${result.records.length} ${result.records.length===1?'paquete':'paquetes'} para ${groups.length} ${groups.length===1?'destino':'destinos'} · ${state.config.producto==='S0235'?'Paq Premium':'Paq Estándar'} · ${state.config.peso} g · ${state.config.largo} × ${state.config.alto} × ${state.config.ancho} cm · Referencias ${result.referencias[0]} a ${result.referencias.at(-1)} · ${encoding}`;
-      $('review-rows').innerHTML=groups.map(g=>`<tr><td><span class="destination-title">${escape(g.centro)}</span><span class="destination-meta">${escape(g.destinatario)}</span><span class="destination-meta">${escape(g.direccion)} · ${escape(g.cp)} ${escape(g.localidad)} (${escape(g.provincia)})</span><span class="destination-meta">${g.modalidad==='LS'?'Recogida en oficina · Codired '+escape(g.oficinaElegida)+' · SMS '+escape(g.sms):'Entrega a domicilio'}</span>${g.documentos?'<span class="destination-meta">Aduana: se declara como Documentos</span>':''}</td><td>${g.bultos}</td><td title="${escape(g.desde)}${g.bultos>1?' a '+escape(g.hasta):''}">${escape(tail(g.desde))}${g.bultos>1?` a ${escape(tail(g.hasta))}`:''}</td></tr>`).join('');
+      $('review-summary').textContent=`${result.records.length} ${result.records.length===1?'paquete':'paquetes'} para ${destinos.length} ${destinos.length===1?'destino':'destinos'} · ${state.config.producto==='S0235'?'Paq Premium':'Paq Estándar'} · Peso y medidas en cada fila · Referencias ${result.referencias[0]} a ${result.referencias.at(-1)} · ${encoding}`;
+      $('review-rows').innerHTML=groups.map(g=>`<tr><td><span class="destination-title">${escape(g.centro)}</span><span class="destination-meta">${escape(g.destinatario)}</span><span class="destination-meta">${escape(g.direccion)} · ${escape(g.cp)} ${escape(g.localidad)} (${escape(g.provincia)})</span><span class="destination-meta">${g.modalidad==='LS'?'Recogida en oficina · Codired '+escape(g.oficinaElegida)+' · SMS '+escape(g.sms):'Entrega a domicilio'}</span>${g.documentos?'<span class="destination-meta">Aduana: se declara como Documentos</span>':''}</td><td>${g.bultos}<span class="destination-meta">${escape(g.peso)} g · ${escape(g.largo)} × ${escape(g.alto)} × ${escape(g.ancho)} cm</span></td><td title="${escape(g.desde)}${g.bultos>1?' a '+escape(g.hasta):''}">${escape(tail(g.desde))}${g.bultos>1?` a ${escape(tail(g.hasta))}`:''}</td></tr>`).join('');
       edited(); $('review-dialog').showModal();
     } catch(e) { message(e.message,true,'generate'); }
   };
@@ -167,24 +167,48 @@
     const input=event.target;if(!input.matches('.qty'))return;
     const id=input.closest('tr').dataset.center;
     const n=C.quantityFrom(input.value,input.validity.badInput);
-    state.draft[id]=n; edited();
+    state.draft[id]=n; if(Number.isInteger(n)&&n>=0) state.parcels[id]=(state.parcels[id]||[]).slice(0,n); edited();
     const valid=Number.isInteger(n)&&n>=0&&n<=150;
     input.setAttribute('aria-invalid',String(!valid));
     const row=input.closest('tr');
     row.classList.toggle('selected',valid&&n>0);
     row.querySelector('.reset-quantity').disabled=n===0;
+    row.querySelector('.edit-parcels').disabled=!valid||n<1;
     persist();renderSummary();
   });
   $('destinations').addEventListener('click',event=>{
+    const edit=event.target.closest('.edit-parcels');if(edit){editParcels(edit.closest('tr').dataset.center);return;}
     const button=event.target.closest('.reset-quantity');if(!button)return;
     const code=button.closest('tr').dataset.center;
-    state.draft[code]=0;edited();persist();renderRows();
+    state.draft[code]=0;delete state.parcels[code];edited();persist();renderRows();
     const row=[...$('destinations').rows].find(row=>row.dataset.center===code);
     (row?.querySelector('.qty')||$('search')).focus();
   });
+  function editParcels(code) {
+    const center=state.centros.find(c=>c.codigo===code);
+    $('parcel-title').textContent='Paquetes · '+center.nombreCentro;
+    $('parcel-error').textContent='';
+    $('parcel-fields').innerHTML=Array.from({length:quantity(center)},(_,i)=>{
+      const saved=state.parcels[code]?.[i]||{};
+      return `<fieldset><legend>Paquete ${i+1}</legend><div class="form-grid">${Object.entries({peso:'Peso (g)',largo:'Largo (cm)',alto:'Alto (cm)',ancho:'Ancho (cm)'}).map(([k,label])=>`<label>${label}<input type="number" data-field="${k}" min="1" max="${k==='peso'?99999:999}" step="1" value="${escape(saved[k]??'')}" placeholder="${escape(state.config[k])}"></label>`).join('')}</div></fieldset>`;
+    }).join('');
+    $('parcel-form').onsubmit=e=>{
+      e.preventDefault();
+      try {
+        const entries=[...$('parcel-fields').children].map(el=>{
+          const p={};for(const input of el.querySelectorAll('input')) if(input.value!=='')p[input.dataset.field]=input.value;
+          C.parcelConfig(state.config,p);return Object.keys(p).length?p:null;
+        });
+        state.parcels[code]=entries;edited();const saved=persist();renderRows();$('parcel-dialog').close();reportSave(saved,'Características de los paquetes guardadas.');
+      } catch(err){$('parcel-error').textContent=err.message;}
+    };
+    $('parcel-dialog').showModal();
+  }
+  $('cancel-parcels').onclick=()=>$('parcel-dialog').close();
+  $('reset-parcels').onclick=()=>{for(const input of $('parcel-fields').querySelectorAll('input'))input.value='';};
   $('new').onclick=()=>{
     if(Object.values(state.draft).some(n=>n!==0)&&!confirm('¿Vaciar las cantidades para preparar un nuevo envío? Los contadores se conservan.'))return;
-    state.draft={};persist();renderRows();refreshCounter();message('Nuevo envío preparado.');
+    state.draft={};state.parcels={};persist();renderRows();refreshCounter();message('Nuevo envío preparado.');
   };
   $('search').oninput=renderRows; $('start').oninput=()=>{edited();checkStart();};
   document.querySelectorAll('nav button').forEach(el=>el.onclick=()=>showPage(el.dataset.page));
@@ -264,7 +288,7 @@
     const c=state.centros.find(c=>c.codigo===editing);if(!c)return;
     if(state.centros.length===1){$('center-error').textContent='La agenda debe tener al menos una dirección. Añade otra antes de eliminar esta.';return;}
     if(!confirm(`¿Eliminar ${c.nombreCentro} de la agenda? Esta acción no se puede deshacer, salvo restaurando una copia completa.`))return;
-    state.centros=state.centros.filter(x=>x.codigo!==editing);delete state.draft[editing];edited();
+    state.centros=state.centros.filter(x=>x.codigo!==editing);delete state.draft[editing];delete state.parcels[editing];edited();
     const saved=persist();renderCenters();renderRows();$('center-dialog').close();reportSave(saved,`Dirección eliminada: ${c.nombreCentro}.`);
   };
   $('center-form').onsubmit=e=>{
@@ -299,7 +323,7 @@
     }).join('')||'<tr><td colspan="2">El archivo coincide con las direcciones de la agenda.</td></tr>';
     $('import-merge').disabled=exceedsLimit||!plan.changes.length;
     const apply=(centros,draft)=>{
-      const nextState={...state,centros,draft};
+      const nextState={...state,centros,draft,parcels:C.cleanParcels(centros,draft,state.parcels,state.config)};
       if(!persist(nextState)) {
         $('import-dialog').close();
         message('No se pudo guardar la importación. La agenda sigue disponible. Comprueba el almacenamiento del navegador y vuelve a intentarlo.',true);

@@ -21,3 +21,4 @@ input[readonly]{background:#f3f5f1;color:var(--muted)}
 
 
 .address-kind{display:flex;flex-direction:column;gap:7px;margin-top:18px;font-size:13px;font-weight:600}.address-kind select{width:100%;font-weight:400}#address-mode{margin:10px 0 20px}
+#parcel-fields fieldset{border:1px solid var(--line);border-radius:9px;margin:16px 0;padding:16px;min-width:0}#parcel-fields legend{font-weight:700;padding:0 6px}#parcel-error{color:var(--red)}.edit-parcels{font-size:12px;padding:8px;white-space:normal}

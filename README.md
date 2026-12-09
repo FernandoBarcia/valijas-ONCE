@@ -6,6 +6,13 @@ Valijas ONCE prepara el archivo TXT que se importa en Correos para enviar valija
 
 Abre el archivo descargado en Safari o Chrome. La herramienta funciona sin instalación y sin conexión. Solo necesitas acceder a Correos para importar el TXT.
 
+## Novedades de la versión 1.6.0
+
+- Peso, largo, alto y ancho independientes para cada paquete en un único TXT.
+- Botón **Editar paquetes** junto a cada destino con bultos seleccionados.
+- Los campos vacíos usan los valores de Configuración; los personalizados se guardan en la copia completa.
+- La revisión previa muestra las características reales de cada grupo de paquetes.
+
 ## Preparar la agenda
 
 Puedes introducir las direcciones que usas habitualmente en **Direcciones → Añadir dirección**. Si ya tienes una agenda en JSON, ve a **Direcciones → Importar direcciones JSON**. La vista previa indica qué direcciones se añadirán y qué campos se actualizarán.
@@ -18,8 +25,9 @@ Marca con la estrella las direcciones habituales para tenerlas a mano en la pant
 ## Preparar un envío
 
 1. Abre **Envíos** e indica los bultos de cada dirección de destino.
-2. Pulsa **Revisar antes de generar** para comprobar las direcciones, las cantidades y las referencias. La revisión no reserva referencias.
-3. Pulsa **Generar TXT Correos** y carga el archivo desde **Importar fichero** en Correos.
+2. Si algún bulto tiene características distintas, pulsa **Editar paquetes** en su destino. Indica el peso en gramos y las medidas en centímetros. Deja vacíos los campos que deban usar Configuración; **Usar predeterminados** vacía todos los campos del formulario y **Guardar paquetes** confirma el cambio.
+3. Pulsa **Revisar antes de generar** para comprobar las direcciones, las cantidades, el peso, las medidas y las referencias. La revisión no reserva referencias.
+4. Pulsa **Generar TXT Correos** y carga el archivo desde **Importar fichero** en Correos.
 
 Al crear una dirección se elige **Centro**, **Banco** u **Oficina de Correos**. Las fichas antiguas se consideran centros. Nombre, primer apellido, segundo apellido y los datos de dirección mantienen sus requisitos en los tres tipos.
 
@@ -29,13 +37,13 @@ Al crear una dirección se elige **Centro**, **Banco** u **Oficina de Correos**.
 
 Se pueden guardar varias fichas para vendedores que recojan en la misma oficina. La revisión previa muestra modalidad, Codired y móvil SMS. Los códigos se comprueban por formato; la app sin conexión no verifica que una oficina esté operativa.
 
-Cada TXT admite hasta **150 bultos**, con un registro por bulto. La herramienta prepara envíos nacionales a domicilio o con recogida en oficina con **Paq Premium** o **Paq Estándar**, con el mismo peso y medidas para todos los bultos de la remesa. Para **Canarias, Ceuta y Melilla**, las valijas a centros mantienen la declaración como **Documentos**. Los envíos de productos de juego a bancos u oficinas quedan bloqueados: todavía no se implementan sus datos aduaneros de mercancías.
+Cada TXT admite hasta **150 bultos**, con un registro por bulto. La herramienta prepara envíos nacionales a domicilio o con recogida en oficina con **Paq Premium** o **Paq Estándar**, con peso y medidas predeterminados y personalizables por bulto desde **Editar paquetes**. Los campos vacíos heredan Configuración; los personalizados se conservan en la copia completa. Reducir la cantidad elimina las personalizaciones de los bultos retirados y Nuevo envío las vacía. Para **Canarias, Ceuta y Melilla**, las valijas a centros mantienen la declaración como **Documentos**. Los envíos de productos de juego a bancos u oficinas quedan bloqueados: todavía no se implementan sus datos aduaneros de mercancías.
 
 El código etiquetador no se solicita ni se exporta. El campo 5 del TXT permanece vacío; los códigos guardados en versiones anteriores se ignoran también al restaurar copias.
 
 ## Copias de seguridad y actualizaciones
 
-La agenda se guarda en el navegador con el que abres el HTML. En **Configuración → Copia de seguridad** puedes descargar un JSON que incluye direcciones y favoritos, configuración, cantidades en curso y contadores de referencias. Las agendas y copias anteriores siguen siendo compatibles.
+La agenda se guarda en el navegador con el que abres el HTML. En **Configuración → Copia de seguridad** puedes descargar un JSON que incluye direcciones y favoritos, configuración, cantidades y características de los paquetes en curso, y contadores de referencias. Las agendas y copias anteriores siguen siendo compatibles.
 
 Antes de actualizar, guarda una copia completa. Sustituye el HTML conservando su nombre y carpeta, y vuelve a abrirlo con el mismo navegador y perfil. Si necesitas recuperar los datos o cambiar de ordenador, usa **Restaurar copia**.
 
