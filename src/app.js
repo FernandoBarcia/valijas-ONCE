@@ -94,10 +94,40 @@
     $('center-count').textContent=state.centros.length;
     renderSummary();
   }
+  const readQuantity=input=>input.value===''?NaN:C.quantityFrom(input.value,input.validity.badInput);
+  const validQuantity=n=>Number.isInteger(n)&&n>=0&&n<=150;
+  let pendingQuantity=null;
+  function refreshQuantityRow(input,n) {
+    const row=input.closest('tr'), valid=validQuantity(n);
+    input.setAttribute('aria-invalid',String(!valid));
+    row.classList.toggle('selected',valid&&n>0);
+    row.querySelector('.reset-quantity').disabled=n===0;
+    row.querySelector('.edit-parcels').disabled=!valid||n<1;
+  }
+  function commitQuantity() {
+    const input=pendingQuantity;
+    if(!input) return true;
+    pendingQuantity=null;
+    if(!input.isConnected) return false;
+    const id=input.closest('tr').dataset.center, previous=state.draft[id]??0;
+    const n=readQuantity(input), valid=validQuantity(n);
+    if(valid && n!==previous) {
+      state.draft[id]=n;
+      if(n===0) delete state.parcels[id];
+      else if(n<previous && state.parcels[id]) state.parcels[id]=state.parcels[id].slice(0,n);
+      persist();
+    }
+    // Un campo vacío o no válido restaura la cantidad anterior. Para quitar los bultos, escribe 0 o usa ↺.
+    input.value=valid?n:previous;
+    refreshQuantityRow(input,valid?n:previous);
+    renderSummary();
+    return valid;
+  }
   function renderSummary() {
     let total=0,invalid=false; const selected=[];
+    const input=pendingQuantity?.isConnected?pendingQuantity:null, pendingId=input?.closest('tr').dataset.center;
     for(const c of state.centros) {
-      const n=quantity(c);
+      const n=c.codigo===pendingId?readQuantity(input):quantity(c);
       if(!Number.isInteger(n)||n<0||n>150) invalid=true;
       else if(n>0) { total+=n; selected.push([c,n]); }
     }
@@ -107,7 +137,7 @@
     $('service').textContent=state.config.producto==='S0235'?'Paq Premium':'Paq Estándar';
     $('dimensions').textContent=`${state.config.peso} g · ${state.config.largo} × ${state.config.alto} × ${state.config.ancho} cm (predeterminados)`;
     $('generate').disabled=$('review').disabled=!total||invalid||total>150||busy||!startValid();
-    if(invalid) message('Los bultos deben ser un número entero entre 0 y 150.',true,'quantity'); else clearMessage('quantity');
+    if(invalid) message(input?.value===''&&!input.validity.badInput?'Escribe una cantidad de 0 a 150. Si dejas el campo vacío, se conserva la cantidad anterior.':'Los bultos deben ser un número entero entre 0 y 150.',true,'quantity'); else clearMessage('quantity');
     if(total>150) message('El envío supera los 150 paquetes. Reduce las cantidades o prepara varios archivos.',true,'limit'); else clearMessage('limit');
   }
   function download(bytes,name,type) {
@@ -142,7 +172,7 @@
     $('message').scrollIntoView({block:'nearest',behavior:'smooth'});
   }
   async function runGenerate() {
-    if(busy)return; busy=true; renderSummary();
+    if(busy||!commitQuantity())return; busy=true; renderSummary();
     try { if(navigator.locks?.request) await navigator.locks.request(KEY,generateNow); else generateNow(); }
     catch(e) {message(e.message,true,'generate');}
     finally {busy=false; renderSummary();}
@@ -150,6 +180,7 @@
   $('generate').addEventListener('click',runGenerate);
   // Revisar: el mismo cálculo que Generar, sin guardar contadores ni descargar nada.
   $('review').onclick=()=>{
+    if(!commitQuantity())return;
     try {
       const destinos=state.centros.filter(c=>quantity(c)!==0).map(c=>({codigo:c.codigo,bultos:quantity(c),paquetes:state.parcels[c.codigo]}));
       const result=C.generate({centros:state.centros,destinos,config:state.config,inicio:Number($('start').value)});
@@ -165,21 +196,22 @@
   $('redownload').onclick=()=>{if(lastFile)download(lastFile.bytes,lastFile.name,'text/plain');};
   $('destinations').addEventListener('input',event=>{
     const input=event.target;if(!input.matches('.qty'))return;
-    const id=input.closest('tr').dataset.center;
-    const n=C.quantityFrom(input.value,input.validity.badInput);
-    state.draft[id]=n; if(Number.isInteger(n)&&n>=0) state.parcels[id]=(state.parcels[id]||[]).slice(0,n); edited();
-    const valid=Number.isInteger(n)&&n>=0&&n<=150;
-    input.setAttribute('aria-invalid',String(!valid));
-    const row=input.closest('tr');
-    row.classList.toggle('selected',valid&&n>0);
-    row.querySelector('.reset-quantity').disabled=n===0;
-    row.querySelector('.edit-parcels').disabled=!valid||n<1;
-    persist();renderSummary();
+    pendingQuantity=input;
+    edited();refreshQuantityRow(input,readQuantity(input));renderSummary();
+  });
+  $('destinations').addEventListener('focusout',event=>{
+    if(event.target===pendingQuantity)commitQuantity();
+  });
+  $('destinations').addEventListener('keydown',event=>{
+    if(event.target===pendingQuantity&&event.key==='Enter'){
+      event.preventDefault();commitQuantity();
+    }
   });
   $('destinations').addEventListener('click',event=>{
-    const edit=event.target.closest('.edit-parcels');if(edit){editParcels(edit.closest('tr').dataset.center);return;}
+    const edit=event.target.closest('.edit-parcels');if(edit){if(commitQuantity())editParcels(edit.closest('tr').dataset.center);return;}
     const button=event.target.closest('.reset-quantity');if(!button)return;
     const code=button.closest('tr').dataset.center;
+    if(pendingQuantity?.closest('tr')===button.closest('tr')) pendingQuantity=null; else commitQuantity();
     state.draft[code]=0;delete state.parcels[code];edited();persist();renderRows();
     const row=[...$('destinations').rows].find(row=>row.dataset.center===code);
     (row?.querySelector('.qty')||$('search')).focus();
@@ -207,6 +239,7 @@
   $('cancel-parcels').onclick=()=>$('parcel-dialog').close();
   $('reset-parcels').onclick=()=>{for(const input of $('parcel-fields').querySelectorAll('input'))input.value='';};
   $('new').onclick=()=>{
+    commitQuantity();
     if(Object.values(state.draft).some(n=>n!==0)&&!confirm('¿Vaciar las cantidades para preparar un nuevo envío? Los contadores se conservan.'))return;
     state.draft={};state.parcels={};persist();renderRows();refreshCounter();message('Nuevo envío preparado.');
   };
