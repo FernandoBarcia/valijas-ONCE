@@ -21,7 +21,7 @@ Marca con la estrella las direcciones habituales para tenerlas a mano en la pant
 2. Pulsa **Revisar antes de generar** para comprobar las direcciones, las cantidades y las referencias. La revisión no reserva referencias.
 3. Pulsa **Generar TXT Correos** y carga el archivo desde **Importar fichero** en Correos.
 
-Al crear una dirección se elige **Centro**, **Banco** u **Oficina de Correos**. Las fichas antiguas se consideran centros. Nombre, primer apellido, segundo apellido y los datos de dirección mantienen sus requisitos en los tres tipos.
+Al crear una dirección se elige **Centro**, **Banco** u **Oficina de Correos**. Las fichas antiguas se consideran centros. En los centros puedes dejar vacíos el nombre y los dos apellidos. En bancos y oficinas de Correos debes indicar el nombre del vendedor. Puedes escribir su nombre completo en el campo Nombre y dejar los apellidos separados en blanco.
 
 - **Centro:** entrega a domicilio, como hasta ahora.
 - **Banco:** entrega a domicilio en la sucursal, a nombre del vendedor. El banco se incluye como lugar de recogida en la dirección, no como empresa destinataria.
